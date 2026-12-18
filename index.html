@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Ad Creative Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = { theme: { extend: {
+  fontFamily: { sans: ['Manrope', 'system-ui', 'sans-serif'] },
+  colors: { ink: '#0f1115', panel: '#171a21', line: '#262a34', mute: '#8b92a3', accent: '#7c6cff' }
+}}};
+</script>
+<style>
+  body { background:#0f1115; color:#e8eaf0; }
+  .zone-box { position:absolute; border:2px solid var(--c); border-radius:4px; cursor:pointer; transition:background .15s, box-shadow .15s; background:transparent; }
+  .zone-box .tag { position:absolute; left:-2px; top:-2px; transform:translateY(-100%); background:var(--c); color:#0f1115; font-size:10px; font-weight:800; padding:1px 6px; border-radius:4px 4px 0 0; white-space:nowrap; opacity:0; transition:opacity .15s; }
+  .zone-box.active { background:color-mix(in srgb, var(--c) 22%, transparent); box-shadow:0 0 0 3px color-mix(in srgb, var(--c) 35%, transparent); z-index:5; }
+  .zone-box.active .tag { opacity:1; }
+  .zone-card { border:1px solid #262a34; border-left:4px solid var(--c); transition:background .15s, border-color .15s; cursor:pointer; }
+  .zone-card.active { background:color-mix(in srgb, var(--c) 12%, #171a21); border-color:var(--c); }
+  .c-green { --c:#34d399; } .c-yellow { --c:#fbbf24; } .c-red { --c:#f87171; } .c-blue { --c:#60a5fa; }
+  .badge { background:color-mix(in srgb, var(--c) 18%, transparent); color:var(--c); border:1px solid color-mix(in srgb, var(--c) 45%, transparent); }
+  .drop.over { border-color:#7c6cff; background:rgba(124,108,255,.08); }
+  .tab-on { background:#262a34; color:#fff; }
+  :focus-visible { outline:2px solid #7c6cff; outline-offset:2px; }
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
+</style>
+</head>
+<body class="font-sans min-h-screen">
+
+<header class="border-b border-line bg-panel/80 sticky top-0 z-30 backdrop-blur">
+  <div class="max-w-[1500px] mx-auto px-4 py-3 flex flex-wrap items-center gap-3">
+    <div class="flex items-center gap-2 mr-auto">
+      <div class="w-8 h-8 rounded-lg bg-accent grid place-items-center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/><circle cx="12" cy="12" r="3"/></svg>
+      </div>
+      <span class="font-extrabold tracking-tight">Smart Ad Creative Assistant</span>
+    </div>
+
+    <select id="niche" aria-label="Ниша" class="bg-ink border border-line rounded-lg text-sm px-3 py-2">
+      <option value="skincare">Уходовая косметика</option>
+      <option value="bags">Сумки и аксессуары</option>
+      <option value="perfume">Парфюмерия</option>
+    </select>
+
+    <div class="flex items-center gap-2">
+      <input id="apiUrl" type="url" placeholder="https://xxxx.trycloudflare.com" aria-label="API URL"
+        class="bg-ink border border-line rounded-lg text-sm px-3 py-2 w-64 placeholder:text-mute/60">
+      <button id="saveApi" class="bg-line hover:bg-[#31364a] rounded-lg text-sm px-3 py-2 font-semibold" title="Сохранить и проверить связь">Сохранить</button>
+      <span id="health" class="flex items-center gap-1.5 text-xs text-mute min-w-[96px]">
+        <span id="dot" class="w-2.5 h-2.5 rounded-full bg-mute"></span><span id="healthText">Не проверено</span>
+      </span>
+    </div>
+
+    <button id="openPlans" class="border border-line hover:border-accent rounded-lg text-sm px-4 py-2 font-semibold">Тарифы</button>
+  </div>
+</header>
+
+<div id="notice" class="hidden max-w-[1500px] mx-auto px-4 pt-4"></div>
+
+<main class="max-w-[1500px] mx-auto px-4 py-6 grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)_400px]">
+
+  <!-- Upload -->
+  <section class="space-y-4">
+    <div id="drop" class="drop border-2 border-dashed border-line rounded-xl p-6 text-center transition-colors">
+      <svg class="mx-auto mb-3 text-mute" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L8 8m4-4 4 4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+      <p class="text-sm font-semibold">Перетащите баннер сюда</p>
+      <p class="text-xs text-mute mt-1">PNG, JPG или WEBP</p>
+      <input id="file" type="file" accept="image/*" class="hidden">
+      <button id="pick" class="mt-4 bg-line hover:bg-[#31364a] rounded-lg text-sm px-4 py-2 font-semibold">Выбрать файл</button>
+    </div>
+    <div id="fileInfo" class="hidden bg-panel border border-line rounded-xl p-3 text-sm flex items-center gap-2">
+      <span id="fileName" class="truncate flex-1"></span>
+      <button id="replace" class="text-accent text-xs font-semibold shrink-0">Заменить</button>
+    </div>
+    <button id="check" disabled class="w-full bg-accent hover:bg-[#6a5aef] disabled:opacity-40 disabled:cursor-not-allowed rounded-xl py-3 font-extrabold flex items-center justify-center gap-2">
+      <svg id="spin" class="hidden animate-spin" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><circle cx="12" cy="12" r="9" opacity=".25"/><path d="M21 12a9 9 0 0 0-9-9"/></svg>
+      <span id="checkText">Проверить</span>
+    </button>
+  </section>
+
+  <!-- Banner -->
+  <section class="bg-panel border border-line rounded-xl p-4 min-h-[320px] flex items-center justify-center overflow-auto">
+    <p id="placeholder" class="text-mute text-sm text-center max-w-xs">Загрузите баннер слева — здесь появятся размеченные зоны.</p>
+    <div id="wrap" class="relative inline-block hidden">
+      <img id="img" alt="Баннер" class="block max-w-full max-h-[78vh] rounded-md select-none">
+      <div id="overlay" class="absolute inset-0"></div>
+    </div>
+  </section>
+
+  <!-- Results -->
+  <section id="results" class="space-y-4">
+    <div class="bg-panel border border-line rounded-xl p-4 text-sm text-mute" id="empty">Результаты анализа появятся после проверки.</div>
+    <div id="out" class="hidden space-y-4">
+      <div id="overall" class="bg-panel border border-line rounded-xl p-4 space-y-3"></div>
+      <div id="zones" class="space-y-2"></div>
+      <div class="bg-panel border border-line rounded-xl p-4">
+        <div class="flex gap-1 mb-3 bg-ink rounded-lg p-1 text-sm font-semibold">
+          <button data-tab="tops" class="tab flex-1 rounded-md py-1.5 tab-on">Топы для сверки</button>
+          <button data-tab="burnout" class="tab flex-1 rounded-md py-1.5 text-mute">Похожие выгоревшие</button>
+        </div>
+        <div id="refs" class="grid grid-cols-2 gap-3"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Plans modal -->
+<div id="modal" class="hidden fixed inset-0 z-40 bg-black/70 grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby="plansTitle">
+  <div class="bg-panel border border-line rounded-2xl max-w-3xl w-full p-6 max-h-[90vh] overflow-auto">
+    <div class="flex items-start justify-between mb-5">
+      <h2 id="plansTitle" class="text-xl font-extrabold">Тарифы</h2>
+      <button id="closePlans" class="text-mute hover:text-white text-2xl leading-none" aria-label="Закрыть">&times;</button>
+    </div>
+    <div class="grid md:grid-cols-2 gap-4">
+      <div class="border border-line rounded-xl p-5 bg-ink">
+        <h3 class="font-extrabold text-lg">Solo</h3>
+        <p class="text-accent font-extrabold text-2xl my-1">$10–$15<span class="text-sm text-mute font-medium">/мес</span></p>
+        <p class="text-sm text-mute">Старт бесплатно: 3–5 проверок без оплаты. Дальше — базовая подписка для фрилансеров и соло-таргетологов.</p>
+      </div>
+      <div class="border border-accent/60 rounded-xl p-5 bg-ink flex flex-col">
+        <h3 class="font-extrabold text-lg">Team</h3>
+        <p class="text-sm text-mute mt-2 flex-1">Корпоративный тариф для агентств: общий доступ для команды и приватная база архивных креативов, чтобы контролировать работу дизайнеров.</p>
+        <button id="teamBtn" class="mt-4 bg-accent hover:bg-[#6a5aef] rounded-lg py-2.5 font-bold text-sm">Перейти на корпоративный тариф</button>
+        <p id="teamMsg" class="hidden mt-3 text-sm text-emerald-300 bg-emerald-400/10 border border-emerald-400/30 rounded-lg p-3">Заявка зафиксирована. Корпоративный тариф скоро будет доступен — мы сообщим.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const COLORS = {
+    green:  { label: 'Золотой стандарт' },
+    yellow: { label: 'Риск клона' },
+    red:    { label: 'Баннерная слепота' },
+    blue:   { label: 'Смелый эксперимент' }
+  };
+  let file = null, data = null, tab = 'tops', imgUrl = null;
+
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const col = c => COLORS[c] ? c : 'blue';
+  const pct = n => (Math.round((Number(n) || 0) * 10) / 10);
+  const getApi = () => $('apiUrl').value.trim().replace(/\/+$/, '');
+
+  // ---- Notices ----
+  function notice(msg, type = 'error') {
+    const styles = { error: 'bg-red-400/10 border-red-400/40 text-red-200', info: 'bg-amber-400/10 border-amber-400/40 text-amber-100' };
+    const n = $('notice');
+    n.innerHTML = `<div class="${styles[type]} border rounded-xl px-4 py-3 text-sm flex items-start gap-3"><span class="flex-1">${esc(msg)}</span><button class="opacity-70 hover:opacity-100" aria-label="Закрыть">&times;</button></div>`;
+    n.classList.remove('hidden');
+    n.querySelector('button').onclick = () => n.classList.add('hidden');
+  }
+  const clearNotice = () => $('notice').classList.add('hidden');
+
+  // ---- API URL + health ----
+  try { $('apiUrl').value = localStorage.getItem('apiUrl') || ''; $('niche').value = localStorage.getItem('niche') || 'skincare'; } catch (e) {}
+  $('niche').onchange = () => { try { localStorage.setItem('niche', $('niche').value); } catch (e) {} };
+
+  function setHealth(state) {
+    const map = { ok: ['bg-emerald-400', 'Подключено'], bad: ['bg-red-400', 'Нет связи'], wait: ['bg-amber-400 animate-pulse', 'Проверяем...'], none: ['bg-mute', 'Не проверено'] };
+    $('dot').className = 'w-2.5 h-2.5 rounded-full ' + map[state][0];
+    $('healthText').textContent = map[state][1];
+  }
+  async function checkHealth() {
+    const api = getApi();
+    try { localStorage.setItem('apiUrl', api); } catch (e) {}
+    if (!api) { setHealth('none'); notice('Вставь ссылку из Google Colab (trycloudflare.com) в поле API URL сверху', 'info'); return; }
+    setHealth('wait');
+    try {
+      const r = await fetch(api + '/health', { method: 'GET' });
+      if (!r.ok) throw new Error(r.status);
+      setHealth('ok'); clearNotice();
+    } catch (e) { setHealth('bad'); }
+  }
+  $('saveApi').onclick = checkHealth;
+  $('apiUrl').addEventListener('keydown', e => { if (e.key === 'Enter') checkHealth(); });
+
+  // ---- Upload ----
+  const drop = $('drop');
+  $('pick').onclick = $('replace').onclick = () => $('file').click();
+  $('file').onchange = e => e.target.files[0] && setFile(e.target.files[0]);
+  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) setFile(f); });
+
+  function setFile(f) {
+    if (!f.type.startsWith('image/')) { notice('Нужен файл изображения (PNG, JPG или WEBP).'); return; }
+    file = f; data = null;
+    if (imgUrl) URL.revokeObjectURL(imgUrl);
+    imgUrl = URL.createObjectURL(f);
+    $('img').src = imgUrl;
+    $('wrap').classList.remove('hidden'); $('placeholder').classList.add('hidden');
+    $('overlay').innerHTML = '';
+    $('fileName').textContent = f.name; $('fileInfo').classList.remove('hidden');
+    $('check').disabled = false;
+    $('out').classList.add('hidden'); $('empty').classList.remove('hidden');
+    clearNotice();
+  }
+
+  // ---- Analyze ----
+  function setLoading(on) {
+    $('check').disabled = on || !file;
+    $('spin').classList.toggle('hidden', !on);
+    $('checkText').textContent = on ? 'Анализируем...' : 'Проверить';
+  }
+  $('check').onclick = async () => {
+    const api = getApi();
+    if (!api) { notice('Вставь ссылку из Google Colab (trycloudflare.com) в поле API URL сверху', 'info'); $('apiUrl').focus(); return; }
+    try { localStorage.setItem('apiUrl', api); } catch (e) {}
+    clearNotice(); setLoading(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file); fd.append('niche', $('niche').value);
+      const r = await fetch(api + '/analyze', { method: 'POST', body: fd });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      data = await r.json();
+      setHealth('ok');
+      render();
+    } catch (e) {
+      console.error(e);
+      setHealth('bad');
+      notice('Не удалось подключиться к API. Проверь, что ячейка FastAPI и cloudflared в Google Colab запущены и ссылка актуальна');
+    } finally { setLoading(false); }
+  };
+
+  // ---- Render ----
+  function bar(label, v, color) {
+    return `<div><div class="flex justify-between text-xs mb-1"><span class="text-mute">${label}</span><span class="font-bold">${pct(v)}%</span></div>
+      <div class="h-2 rounded-full bg-ink overflow-hidden"><div class="h-full rounded-full" style="width:${Math.min(100, Math.max(0, pct(v)))}%;background:${color}"></div></div></div>`;
+  }
+  function render() {
+    const o = data.overall || {}, zones = Array.isArray(data.zones) ? data.zones.slice(0, 4) : [];
+    $('empty').classList.add('hidden'); $('out').classList.remove('hidden');
+
+    const oc = col(o.color);
+    $('overall').className = `bg-panel border border-line rounded-xl p-4 space-y-3 c-${oc}`;
+    $('overall').innerHTML = `
+      <div class="flex items-center gap-2"><span class="badge text-xs font-bold px-2 py-1 rounded-full">${COLORS[oc].label}</span></div>
+      <h2 class="font-extrabold text-lg leading-snug">${esc(o.verdict)}</h2>
+      <p class="text-sm text-mute">${esc(o.description)}</p>
+      ${bar('Сходство с топами', o.tops_pct, '#34d399')}
+      ${bar('Сходство с выгоревшими', o.burnout_pct, '#f87171')}`;
+
+    $('overlay').innerHTML = zones.map((z, i) => {
+      const b = z.box || {};
+      return `<div class="zone-box c-${col(z.color)}" data-i="${i}" style="left:${+b.x || 0}%;top:${+b.y || 0}%;width:${+b.w || 0}%;height:${+b.h || 0}%"><span class="tag">${esc(COLORS[col(z.color)].label)}</span></div>`;
+    }).join('');
+
+    $('zones').innerHTML = zones.map((z, i) => `
+      <div class="zone-card c-${col(z.color)} rounded-xl bg-panel p-3" data-i="${i}" tabindex="0">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-bold text-sm">${esc(z.zone)}</span>
+          <span class="badge text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0">${COLORS[col(z.color)].label}</span>
+        </div>
+        <p class="text-sm mt-1.5 font-semibold">${esc(z.verdict)}</p>
+        <p class="text-xs text-mute mt-1">${esc(z.description)}</p>
+        <div class="flex gap-4 text-xs mt-2"><span class="text-emerald-300">Топы ${pct(z.tops_pct)}%</span><span class="text-red-300">Выгоревшие ${pct(z.burnout_pct)}%</span></div>
+      </div>`).join('');
+
+    renderRefs();
+    bindZones();
+  }
+
+  function renderRefs() {
+    const list = (data && data.references && data.references[tab]) || [];
+    $('refs').innerHTML = list.length ? list.map(r => {
+      const src = typeof r.thumb === 'string' && r.thumb.startsWith('data:image/') ? r.thumb : '';
+      return `<figure class="bg-ink border border-line rounded-lg overflow-hidden">
+        <div class="aspect-square bg-line grid place-items-center">${src ? `<img src="${src}" alt="${esc(r.name)}" class="w-full h-full object-cover">` : ''}</div>
+        <figcaption class="p-2 text-xs"><div class="font-bold ${tab === 'tops' ? 'text-emerald-300' : 'text-red-300'}">${pct(r.pct)}%</div><div class="text-mute truncate" title="${esc(r.name)}">${esc(r.name)}</div></figcaption></figure>`;
+    }).join('') : '<p class="col-span-2 text-sm text-mute">Нет референсов.</p>';
+  }
+  document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+    tab = b.dataset.tab;
+    document.querySelectorAll('.tab').forEach(x => { x.classList.toggle('tab-on', x === b); x.classList.toggle('text-mute', x !== b); });
+    renderRefs();
+  });
+
+  // ---- Highlight sync ----
+  let pinned = null;
+  function highlight(i) {
+    document.querySelectorAll('.zone-box, .zone-card').forEach(el => el.classList.toggle('active', i !== null && el.dataset.i == i));
+  }
+  function bindZones() {
+    pinned = null;
+    document.querySelectorAll('.zone-box, .zone-card').forEach(el => {
+      const i = el.dataset.i;
+      el.addEventListener('mouseenter', () => highlight(i));
+      el.addEventListener('mouseleave', () => highlight(pinned));
+      el.addEventListener('focus', () => highlight(i));
+      el.addEventListener('click', () => {
+        pinned = pinned === i ? null : i; highlight(pinned);
+        if (el.classList.contains('zone-box')) document.querySelector(`.zone-card[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+      el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } });
+    });
+  }
+
+  // ---- Modal ----
+  const modal = $('modal');
+  $('openPlans').onclick = () => { $('teamMsg').classList.add('hidden'); modal.classList.remove('hidden'); };
+  const closeModal = () => modal.classList.add('hidden');
+  $('closePlans').onclick = closeModal;
+  modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+  $('teamBtn').onclick = () => $('teamMsg').classList.remove('hidden');
+
+  if (getApi()) checkHealth();
+})();
+</script>
+</body>
+</html>
